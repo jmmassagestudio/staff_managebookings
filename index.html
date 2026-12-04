@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JM Staff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Cormorant+Garamond:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quick, front-desk tool for 4 admins on phones
+   IDEA: the studio's paper appointment book — one line per guest, big hanging times
+   PICTURE: the day's queue itself, at the top
+   COLOUR and TYPE: JM forest green + gold (brand), status colours; Sarabun for Thai, Cormorant for the name
+   LAYOUT: one column, sticky tabs, bottom sheets for details */
+:root{color-scheme:dark;--bg:#0E1710;--card:#16221A;--card2:#1C2B21;--ink:#F3EDE0;--dim:rgba(243,237,224,.62);--line:rgba(201,169,110,.2);--gold:#C9A96E;--gold2:#E4C989;--new:#E4C989;--ok:#7FC79A;--wait:#8DB8E8;--cancel:#E48383}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Sarabun',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- ===== LOGIN ===== -->
+<style>
+.gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;text-align:center}
+.logo{font-family:'Cormorant Garamond',serif;font-size:40px;line-height:1.05;color:var(--gold2)}
+.logo small{display:block;font:600 15px 'Sarabun',sans-serif;color:var(--dim);margin-top:6px}
+.gate input{width:100%;max-width:320px;margin-top:28px;padding:15px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:18px;text-align:center}
+.big{width:100%;max-width:320px;margin-top:14px;padding:15px;border:0;border-radius:14px;background:var(--gold);color:#1b1608;font-weight:700;font-size:18px}
+.demo{margin-top:16px;font-size:14px;color:var(--dim)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:340px;margin-top:26px}
+.who button{aspect-ratio:1.25;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:30px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.who button span{font-size:14px;font-weight:400;color:var(--dim)}
+.who button:active{background:var(--card2);border-color:var(--gold)}
+</style>
+<section class="gate" id="s-login">
+  <div class="logo">JM Staff<small>หลังบ้านการจอง · JM Massage Studio</small></div>
+  <input id="pw" type="password" placeholder="รหัส Staff" autocomplete="current-password">
+  <button class="big" id="btn-login">เข้าสู่ระบบ</button>
+  <div class="demo" id="login-err" style="color:var(--cancel);min-height:24px"></div>
+</section>
+
+<section class="gate hide" id="s-who">
+  <div class="logo" style="font-size:30px">ใครใช้มือถือเครื่องนี้?<small>เลือกครั้งเดียว ระบบจะจำไว้</small></div>
+  <div class="who" id="who-grid"></div>
+  <button class="chip" id="btn-logout" style="margin-top:28px">ออกจากระบบ</button>
+</section>
+
+<!-- ===== MAIN ===== -->
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 0;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{margin:0;font:600 26px 'Cormorant Garamond',serif;color:var(--gold2);flex:1}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;font-size:15px;min-height:40px}
+.search{width:100%;margin-top:10px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto;padding-bottom:10px}
+.tabs button{flex:none;border:1px solid var(--line);background:transparent;border-radius:99px;padding:8px 14px;font-size:16px;min-height:42px;white-space:nowrap}
+.tabs button.on{background:var(--gold);color:#1b1608;border-color:var(--gold);font-weight:700}
+.tabs b{display:inline-block;min-width:22px;padding:0 6px;margin-left:4px;border-radius:99px;background:rgba(0,0,0,.25);font-size:13px}
+.tabs button:not(.on) b.hot{background:var(--cancel);color:#fff}
+main{padding:12px 16px 40px;max-width:720px;margin:0 auto}
+.dayhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 10px}
+.dayhead h2{margin:0;font-size:18px;font-weight:600;color:var(--dim)}
+.dayhead button{border:1px solid var(--gold);background:transparent;color:var(--gold2);border-radius:12px;padding:8px 12px;font-size:15px;min-height:42px}
+.row{display:grid;grid-template-columns:76px 1fr;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;border-left-width:5px}
+.row .tm{font-size:24px;font-weight:700;line-height:1.1}
+.row .tm small{display:block;font-size:13px;white-space:nowrap;font-weight:400;color:var(--dim)}
+.row .nm{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sv{font-size:15px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .st{font-size:14px;margin-top:3px}
+.row.cancel{opacity:.55}
+.s-new{border-left-color:var(--new)}.s-ok{border-left-color:var(--ok)}.s-wait{border-left-color:var(--wait)}.s-cancel{border-left-color:var(--cancel)}
+.c-new{color:var(--new)}.c-ok{color:var(--ok)}.c-wait{color:var(--wait)}.c-cancel{color:var(--cancel)}
+.empty{text-align:center;color:var(--dim);padding:40px 10px}
+.fab{position:fixed;right:18px;bottom:22px;z-index:6;border:0;border-radius:99px;background:var(--gold);color:#1b1608;font-weight:700;font-size:17px;padding:15px 20px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.note{font-size:13px;color:var(--dim);text-align:center;margin-top:14px}
+</style>
+<section class="hide" id="s-app">
+  <div class="top">
+    <div class="bar">
+      <h1>JM Staff</h1>
+      <button class="chip" id="btn-me"></button>
+      <button class="chip" id="btn-search" aria-label="ค้นหา">🔍</button>
+      <button class="chip" id="btn-refresh" aria-label="รีเฟรช">🔄</button>
+    </div>
+    <input class="search hide" id="q" type="search" placeholder="🔍 ค้นหาชื่อ อีเมล หรือเบอร์">
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <main id="list"></main>
+  </section>
+
+<!-- ===== SHEETS (detail / add) ===== -->
+<style>
+.ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 18px 28px;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.6}}
+.sh-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sh-top h3{margin:0;font-size:22px;line-height:1.25}
+.x{border:0;background:var(--card2);border-radius:99px;width:42px;height:42px;font-size:20px;flex:none}
+.when{font-size:18px;color:var(--gold2);margin:6px 0 2px;font-weight:600}
+.kv{display:grid;grid-template-columns:7.2em 1fr;gap:4px 10px;font-size:16px;margin:12px 0}
+.kv dt{color:var(--dim)}.kv dd{margin:0;overflow-wrap:anywhere}
+.kv a{color:var(--gold2)}
+.memo{background:rgba(228,201,137,.1);border-radius:12px;padding:10px 12px;font-size:15px;margin:8px 0}
+.lbl{font-size:14px;color:var(--dim);margin:18px 0 8px;font-weight:600}
+.stgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stgrid button,.grid2 button{border:1px solid var(--line);background:var(--card2);border-radius:14px;padding:12px 8px;font-size:16px;min-height:50px}
+.stgrid button.on{border-width:2px;font-weight:700}
+.stgrid .on.c-new{border-color:var(--new)}.stgrid .on.c-ok{border-color:var(--ok)}.stgrid .on.c-wait{border-color:var(--wait)}.stgrid .on.c-cancel{border-color:var(--cancel)}
+.log{font-size:14px;color:var(--dim);margin-top:8px;line-height:1.7}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wide{grid-column:1/-1;background:var(--gold)!important;color:#1b1608;font-weight:700;border:0!important}
+.preview{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;max-height:240px;overflow-y:auto;margin-top:10px}
+.act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.act a,.act button{flex:1 1 140px;text-align:center;text-decoration:none;border-radius:14px;padding:13px 10px;font-weight:700;font-size:16px;border:0}
+.act .go{background:var(--gold);color:#1b1608}.act .cp{background:var(--card2);border:1px solid var(--line)}
+.to{font-size:14px;color:var(--dim);margin-top:8px;overflow-wrap:anywhere}
+.f input,.f textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{border:1px solid var(--line);background:var(--card2);border-radius:99px;padding:9px 14px;font-size:15px;min-height:44px}
+.pick button.on{background:var(--gold);color:#1b1608;border-color:var(--gold);font-weight:700}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:40;background:#f3ede0;color:#1b1608;border-radius:14px;padding:12px 16px;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.5);display:flex;gap:12px;align-items:center;max-width:92vw}
+.toast button{white-space:nowrap;border:0;background:none;color:#7a5a14;font-weight:700;text-decoration:underline}
+.stnow{font-size:18px;font-weight:700;margin-top:16px}
+.main2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.pri{border:0;border-radius:16px;background:var(--gold);color:#1b1608;font-weight:700;font-size:17px;padding:14px 8px;min-height:64px;line-height:1.3}
+.pri small{display:block;font-weight:400;font-size:13px}
+.pri:only-child{grid-column:1/-1}
+.more{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.more summary{cursor:pointer;color:var(--gold2);font-size:16px;padding:8px 0;min-height:44px}
+.more .grid2{margin-top:8px}
+.mtitle{margin-top:16px;font-weight:700}
+.warn{margin-top:8px;color:var(--gold2);font-size:15px}
+mark{background:var(--gold2);color:#1b1608;border-radius:4px;padding:0 3px}
+</style>
+<div class="ov hide" id="ov-detail"><div class="sheet" id="detail"></div></div>
+<div class="toast hide" id="toast"></div>
+<script>
+const TH_DAYS=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const TH_MONTHS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const TH_LANGS={en:'อังกฤษ',th:'ไทย',ko:'เกาหลี',ja:'ญี่ปุ่น',zh:'จีน',fr:'ฝรั่งเศส',es:'สเปน'};
+function thaiDate(dateStr,todayStr){
+  const m=String(dateStr||'').match(/(\d{4})-(\d{2})-(\d{2})/); if(!m) return dateStr||'-';
+  const y=+m[1],mo=+m[2],da=+m[3]; const dt=Date.UTC(y,mo-1,da);
+  let s=TH_DAYS[new Date(dt).getUTCDay()]+' '+da+' '+TH_MONTHS[mo-1]+' '+(y+543);
+  const t=String(todayStr||'').match(/(\d{4})-(\d{2})-(\d{2})/);
+  if(t){ const diff=Math.round((dt-Date.UTC(+t[1],+t[2]-1,+t[3]))/86400000);
+    if(diff===0) s+=' (วันนี้)'; else if(diff===1) s+=' (พรุ่งนี้)'; }
+  return s;
+}
+function thaiTimeRange(timeStr,duration){
+  const m=String(timeStr||'').match(/(\d{1,2}):(\d{2})/); if(!m) return timeStr||'-';
+  const start=(+m[1])*60+(+m[2]); const mins=parseInt(duration,10);
+  const f=x=>{x=((x%1440)+1440)%1440; return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');};
+  return mins ? f(start)+' – '+f(start+mins)+' น. ('+mins+' นาที)' : f(start)+' น.';
+}
+function thaiTherapist(v){ v=String(v||''); if(/^female/i.test(v)) return 'ผู้หญิง'; if(/^male/i.test(v)) return 'ผู้ชาย'; if(/either|no preference/i.test(v)) return 'ไม่ระบุ (ชายหรือหญิงก็ได้)'; return v||'-'; }
+function thaiPressure(v){ v=String(v||''); if(/^light/i.test(v)) return 'เบา'; if(/^medium/i.test(v)) return 'กลาง'; if(/^strong/i.test(v)) return 'หนัก'; return v||'-'; }
+function thaiSubmitted(v){
+  const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s*(\d{1,2}):(\d{2})/); if(!m) return v||'-';
+  return m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+(+m[3]+543)+' '+m[4].padStart(2,'0')+':'+m[5]+' น.';
+}
+function buildThaiSummary(d,todayStr){
+  const L=[];
+  L.push('🌿 การจองใหม่',''); 
+  L.push('👤 ลูกค้า: '+(d.name||'-'));
+  L.push('📞 ติดต่อ: '+(d.contact||'-'));
+  if(d.bookingLang) L.push('🌐 ภาษาที่ลูกค้าใช้จอง: '+(TH_LANGS[d.bookingLang]||d.bookingLang));
+  L.push('');
+  L.push('📅 วันที่: '+thaiDate(d.date,todayStr));
+  L.push('⏰ เวลา: '+thaiTimeRange(d.time,d.duration));
+  L.push('👥 จำนวน: '+(d.people||'-')+' ท่าน');
+  L.push('','💆 โปรแกรม:');
+  const svcs=String(d.services||'').split('|').map(s=>s.trim()).filter(Boolean);
+  if(svcs.length) svcs.forEach(s=>L.push('• '+s)); else L.push('• -');
+  L.push('');
+  L.push('🧑 หมอนวด: '+thaiTherapist(d.therapist));
+  L.push('✋ น้ำหนักมือ: '+thaiPressure(d.pressure));
+  L.push('','🎁 บริการเสริม (ฟรี):');
+  const add=[];
+  if(String(d.footsoak||'').toLowerCase().startsWith('yes')) add.push('✅ แช่เท้าสมุนไพรจีน');
+  if(d.balm==='Yes') add.push('✅ บาล์ม JM Massage Balm');
+  if(d.bianstone==='Yes') add.push('✅ หินร้อน Bianstone คอ-บ่า');
+  if(add.length) add.forEach(a=>L.push(a)); else L.push('ไม่มี');
+  const notes=String(d.notes||'').trim();
+  if(notes){ L.push('','⚠️ หมายเหตุจากลูกค้า:','"'+notes+'"'); if(d.notesTh) L.push('(แปล: '+d.notesTh+')'); }
+  L.push('','📌 สถานะการจอง:','• ส่งเมลคอนเฟิร์มลูกค้า รอการตอบกลับเพื่อยืนยันการจอง');
+  L.push('','🕓 ลูกค้ากดจองเมื่อ: '+thaiSubmitted(d.submittedAt));
+  return L.join('\n');
+}
+
+const ADDONS_NONE = {en:'None',th:'ไม่มี',ko:'없음',zh:'无',ja:'なし',es:'Ninguno',fr:'Aucun'};
+const TPL_MSGS = {
+en: {
+  confirm: v => `Dear ${v.nm},
+
+Thank you for booking with JM Massage Studio.
+
+This email is to confirm your massage appointment details as follows:
+
+Date:              ${v.dt}
+Time:              ${v.tm}
+Service:           ${v.svcCsv}
+Duration:          ${v.dr}
+Pressure:          ${v.pr}
+Therapist:         ${v.th}
+Number of Guests:  ${v.pp}
+
+Additional Services:
+${v.addonsLine}
+${v.nt?`\nSpecial Requests / Notes:\n${v.nt}`:''}
+
+Kindly reply to this email to confirm your appointment.
+
+We look forward to welcoming you 😊
+
+Best regards,
+JM Massage Studio
+Open daily: 10:00 AM – 10:00 PM
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  modify: v => `Dear ${v.nm},
+
+Thank you for booking with JM Massage Studio!
+
+We'd love to accommodate you. Unfortunately, your requested time (${v.tm}) on ${v.dt} is currently unavailable.
+
+May we suggest the following alternative?
+
+📅 Date:   ${v.dt}
+⏰ Time:   [PLEASE INSERT NEW TIME]
+
+Please let us know if this works for you, and we will confirm your booking right away.
+
+Best regards,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  full: v => `Dear ${v.nm},
+
+Thank you so much for choosing JM Massage Studio!
+
+We're sorry — we are fully booked on ${v.dt} at ${v.tm}.
+
+We would love to welcome you! If you're interested, we have availability tomorrow. Please let us know your preferred time and we'll do our best to arrange it for you 🌿
+
+Best regards,
+JM Massage Studio
+Open daily: 10:00 AM – 10:00 PM
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind1: v => `Dear ${v.nm},
+
+This is a friendly reminder from JM Massage Studio about your upcoming appointment tomorrow:
+
+📅 Date:      ${v.dt}
+⏰ Time:      ${v.tm}
+Service:      ${v.svcCsv}
+Duration:     ${v.dr}
+
+We're looking forward to seeing you! If you need to reschedule or cancel, please let us know as soon as possible.
+
+Best regards,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind0: v => `Dear ${v.nm},
+
+Just a quick reminder that your massage appointment with JM Massage Studio is today:
+
+⏰ Time:      ${v.tm}
+Service:      ${v.svcCsv}
+Duration:     ${v.dr}
+
+Please arrive a few minutes early. If you're running late or need to make any changes, kindly let us know.
+
+See you soon! 🌿
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  checkin: v => `Hi ${v.nm},
+
+Your appointment time (${v.tm} today) has arrived — could you kindly let us know where you are / your estimated arrival time?
+
+We'd love to make sure everything is ready for you 🌿
+
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  noshow: v => `Dear ${v.nm},
+
+We waited for you at your scheduled appointment time (${v.tm} on ${v.dt}), but unfortunately we were unable to reach you and you did not arrive.
+
+As such, this booking is considered automatically cancelled (no-show). We'd love to welcome you another time — please feel free to reach out whenever you'd like to rebook.
+
+Best regards,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  incomplete: v => `Dear ${v.nm},
+
+Thank you for your booking request for ${v.dt} at ${v.tm}.
+
+Unfortunately, we have been unable to reach you and have not received any response through the contact details you provided. As we need to prioritize guests whose bookings are already confirmed, we're sorry to let you know that this booking is considered incomplete and we are unable to hold this time slot for you.
+
+If you would still like to book, please feel free to contact us again and we'll be happy to help arrange a new time.
+
+Best regards,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+},
+th: {
+  confirm: v => `เรียนคุณ ${v.nm}
+
+ขอบคุณที่จองคิวกับ JM Massage Studio ค่ะ
+
+อีเมลนี้เพื่อยืนยันรายละเอียดการนัดหมายนวดของคุณดังนี้
+
+วันที่:              ${v.dt}
+เวลา:                ${v.tm}
+บริการ:              ${v.svcCsv}
+ระยะเวลา:            ${v.dr}
+น้ำหนักมือ:          ${v.pr}
+พนักงานนวด:          ${v.th}
+จำนวนผู้เข้ารับบริการ: ${v.pp}
+
+บริการเสริม:
+${v.addonsLine}
+${v.nt?`\nคำขอพิเศษ/หมายเหตุ:\n${v.nt}`:''}
+
+กรุณาตอบกลับอีเมลนี้เพื่อยืนยันการนัดหมายของคุณ
+
+เรารอต้อนรับคุณค่ะ 😊
+
+ขอแสดงความนับถือ
+JM Massage Studio
+เปิดทุกวัน: 10:00 – 22:00 น.
+โทร / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  modify: v => `เรียนคุณ ${v.nm}
+
+ขอบคุณที่จองคิวกับ JM Massage Studio ค่ะ!
+
+ทางร้านอยากให้บริการคุณมากค่ะ แต่ขออภัยที่เวลาที่คุณต้องการ (${v.tm}) ในวันที่ ${v.dt} ไม่ว่างในขณะนี้
+
+ขอเสนอเวลาทางเลือกดังนี้ได้ไหมคะ
+
+📅 วันที่:  ${v.dt}
+⏰ เวลา:   [กรุณาระบุเวลาใหม่]
+
+รบกวนแจ้งกลับว่าสะดวกไหมคะ ทางร้านจะยืนยันการจองให้ทันทีค่ะ
+
+ขอแสดงความนับถือ
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  full: v => `เรียนคุณ ${v.nm}
+
+ขอบคุณมากที่เลือก JM Massage Studio ค่ะ!
+
+ต้องขออภัยด้วยค่ะ วันที่ ${v.dt} เวลา ${v.tm} คิวเต็มแล้ว
+
+ทางร้านอยากต้อนรับคุณมากค่ะ! หากสนใจ พรุ่งนี้ยังมีคิวว่างอยู่ รบกวนแจ้งเวลาที่สะดวก ทางร้านจะพยายามจัดให้ดีที่สุดค่ะ 🌿
+
+ขอแสดงความนับถือ
+JM Massage Studio
+เปิดทุกวัน: 10:00 – 22:00 น.
+โทร / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind1: v => `เรียนคุณ ${v.nm}
+
+ทาง JM Massage Studio ขอแจ้งเตือนการนัดหมายของคุณที่จะถึงในวันพรุ่งนี้ค่ะ
+
+📅 วันที่:    ${v.dt}
+⏰ เวลา:      ${v.tm}
+บริการ:       ${v.svcCsv}
+ระยะเวลา:     ${v.dr}
+
+ทางร้านรอพบคุณค่ะ! หากต้องการเลื่อนนัดหรือยกเลิก กรุณาแจ้งล่วงหน้าโดยเร็วที่สุดนะคะ
+
+ขอแสดงความนับถือ
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind0: v => `เรียนคุณ ${v.nm}
+
+ขอแจ้งเตือนสั้นๆ ว่าวันนี้คุณมีนัดนวดกับ JM Massage Studio ค่ะ
+
+⏰ เวลา:      ${v.tm}
+บริการ:       ${v.svcCsv}
+ระยะเวลา:     ${v.dr}
+
+กรุณามาถึงก่อนเวลาสักเล็กน้อยนะคะ หากมาสายหรือต้องการเปลี่ยนแปลงใดๆ กรุณาแจ้งให้ทราบด้วยค่ะ
+
+แล้วพบกันค่ะ! 🌿
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422`,
+  checkin: v => `สวัสดีค่ะคุณ ${v.nm}
+
+ถึงเวลานัดของคุณแล้วค่ะ (วันนี้เวลา ${v.tm}) รบกวนแจ้งด้วยค่ะว่าตอนนี้อยู่ที่ไหน หรือคาดว่าจะถึงร้านเวลาใด
+
+ทางร้านอยากเตรียมทุกอย่างให้พร้อมสำหรับคุณค่ะ 🌿
+
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422`,
+  noshow: v => `เรียนคุณ ${v.nm}
+
+ทางร้านรอคุณตามเวลานัดหมาย (วันที่ ${v.dt} เวลา ${v.tm}) แต่ไม่สามารถติดต่อคุณได้และคุณไม่ได้มาตามนัดค่ะ
+
+ดังนั้น การจองนี้ถือว่าถูกยกเลิกโดยอัตโนมัติ (ไม่มาตามนัด) ทางร้านยินดีต้อนรับคุณในโอกาสหน้าค่ะ สามารถติดต่อเพื่อจองใหม่ได้ทุกเมื่อนะคะ
+
+ขอแสดงความนับถือ
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422`,
+  incomplete: v => `เรียนคุณ ${v.nm}
+
+ขอบคุณสำหรับคำขอจองคิววันที่ ${v.dt} เวลา ${v.tm} ค่ะ
+
+ขออภัยค่ะ ทางร้านไม่สามารถติดต่อคุณได้และไม่ได้รับการตอบกลับผ่านช่องทางที่คุณให้ไว้ เนื่องจากทางร้านต้องให้ความสำคัญกับลูกค้าที่ยืนยันการจองแล้วก่อน จึงขอแจ้งว่าการจองนี้ถือว่าไม่สมบูรณ์ และทางร้านไม่สามารถกันเวลานี้ไว้ให้คุณได้แล้วค่ะ
+
+หากยังต้องการจอง สามารถติดต่อกลับมาใหม่ได้เสมอนะคะ ทางร้านยินดีช่วยจัดเวลาให้ใหม่ค่ะ
+
+ขอแสดงความนับถือ
+JM Massage Studio
+โทร / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+},
+ko: {
+  confirm: v => `${v.nm}님께,
+
+JM Massage Studio를 예약해 주셔서 감사합니다.
+
+다음과 같이 마사지 예약 세부 사항을 확인드립니다.
+
+날짜:          ${v.dt}
+시간:          ${v.tm}
+서비스:        ${v.svcCsv}
+소요 시간:     ${v.dr}
+강도:          ${v.pr}
+테라피스트:    ${v.th}
+인원 수:       ${v.pp}
+
+추가 서비스:
+${v.addonsLine}
+${v.nt?`\n특별 요청 / 메모:\n${v.nt}`:''}
+
+예약을 확정하시려면 이 이메일에 회신해 주시기 바랍니다.
+
+방문을 기다리겠습니다 😊
+
+감사합니다,
+JM Massage Studio
+매일 영업: 10:00 – 22:00
+전화 / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  modify: v => `${v.nm}님께,
+
+JM Massage Studio를 예약해 주셔서 감사합니다!
+
+기꺼이 도와드리고 싶지만, 아쉽게도 요청하신 시간(${v.dt} ${v.tm})은 현재 예약이 불가능합니다.
+
+다음과 같은 대체 시간을 제안드려도 될까요?
+
+📅 날짜: ${v.dt}
+⏰ 시간: [새 시간을 입력해 주세요]
+
+가능하신지 알려주시면 바로 예약을 확정해 드리겠습니다.
+
+감사합니다,
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  full: v => `${v.nm}님께,
+
+JM Massage Studio를 선택해 주셔서 진심으로 감사합니다!
+
+죄송합니다 — ${v.dt} ${v.tm}은(는) 예약이 모두 마감되었습니다.
+
+꼭 모시고 싶습니다! 괜찮으시다면 내일은 예약 가능한 시간이 있습니다. 원하시는 시간을 알려주시면 최선을 다해 조율해 드리겠습니다 🌿
+
+감사합니다,
+JM Massage Studio
+매일 영업: 10:00 – 22:00
+전화 / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind1: v => `${v.nm}님께,
+
+JM Massage Studio에서 내일 예정된 예약을 안내드립니다.
+
+📅 날짜:    ${v.dt}
+⏰ 시간:    ${v.tm}
+서비스:     ${v.svcCsv}
+소요 시간:  ${v.dr}
+
+뵙기를 기대하고 있습니다! 일정 변경이나 취소가 필요하시면 최대한 빨리 알려주세요.
+
+감사합니다,
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind0: v => `${v.nm}님께,
+
+오늘 JM Massage Studio 마사지 예약이 있음을 간단히 안내드립니다.
+
+⏰ 시간:    ${v.tm}
+서비스:     ${v.svcCsv}
+소요 시간:  ${v.dr}
+
+몇 분 일찍 도착해 주시기 바랍니다. 늦으시거나 변경 사항이 있으시면 알려주세요.
+
+곧 뵙겠습니다! 🌿
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422`,
+  checkin: v => `${v.nm}님, 안녕하세요.
+
+예약하신 시간(오늘 ${v.tm})이 되었습니다. 현재 위치나 도착 예정 시간을 알려주시겠어요?
+
+준비를 완벽히 해두고 싶습니다 🌿
+
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422`,
+  noshow: v => `${v.nm}님께,
+
+예약하신 시간(${v.dt} ${v.tm})에 기다렸으나, 안타깝게도 연락이 닿지 않았고 방문하지 않으셨습니다.
+
+이에 따라 본 예약은 노쇼로 자동 취소 처리됨을 안내드립니다. 다음 기회에 꼭 모시고 싶습니다 — 언제든 다시 예약을 원하시면 편하게 연락해 주세요.
+
+감사합니다,
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422`,
+  incomplete: v => `${v.nm}님께,
+
+${v.dt} ${v.tm} 예약 요청 주셔서 감사합니다.
+
+안타깝게도 알려주신 연락처로 연락을 드렸으나 응답을 받지 못했습니다. 이미 확정된 예약 고객을 우선해야 하는 상황이라, 본 예약은 미완료로 처리되어 해당 시간을 더 이상 보유해 드릴 수 없음을 안내드립니다.
+
+여전히 예약을 원하신다면 언제든 다시 연락 주세요. 기꺼이 새로운 시간을 도와드리겠습니다.
+
+감사합니다,
+JM Massage Studio
+전화 / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+},
+zh: {
+  confirm: v => `亲爱的 ${v.nm}：
+
+感谢您预约 JM Massage Studio。
+
+现确认您的按摩预约详情如下：
+
+日期：           ${v.dt}
+时间：           ${v.tm}
+服务项目：       ${v.svcCsv}
+时长：           ${v.dr}
+力度：           ${v.pr}
+理疗师：         ${v.th}
+人数：           ${v.pp}
+
+附加服务：
+${v.addonsLine}
+${v.nt?`\n特殊要求/备注：\n${v.nt}`:''}
+
+请回复此邮件以确认您的预约。
+
+期待您的光临 😊
+
+此致
+JM Massage Studio
+每日营业：10:00 – 22:00
+电话 / WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  modify: v => `亲爱的 ${v.nm}：
+
+感谢您预约 JM Massage Studio！
+
+我们很想为您安排，但很抱歉，您要求的时间（${v.dt} ${v.tm}）目前无法预约。
+
+请问以下时间是否可以？
+
+📅 日期：${v.dt}
+⏰ 时间：[请填写新时间]
+
+请告知我们是否合适，我们将立即为您确认预约。
+
+此致
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  full: v => `亲爱的 ${v.nm}：
+
+非常感谢您选择 JM Massage Studio！
+
+很抱歉，${v.dt} ${v.tm} 的时段已被预订满。
+
+我们非常希望能为您服务！如果您有兴趣，明天仍有空档，请告知您方便的时间，我们会尽力为您安排 🌿
+
+此致
+JM Massage Studio
+每日营业：10:00 – 22:00
+电话 / WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  remind1: v => `亲爱的 ${v.nm}：
+
+JM Massage Studio 温馨提醒您，您明天有预约：
+
+📅 日期：    ${v.dt}
+⏰ 时间：    ${v.tm}
+服务：       ${v.svcCsv}
+时长：       ${v.dr}
+
+我们期待您的光临！如需改期或取消，请尽快告知我们。
+
+此致
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  remind0: v => `亲爱的 ${v.nm}：
+
+温馨提醒您，今天您在 JM Massage Studio 有预约：
+
+⏰ 时间：    ${v.tm}
+服务：       ${v.svcCsv}
+时长：       ${v.dr}
+
+请提前几分钟到达。如有迟到或需要变更，请告知我们。
+
+期待与您相见！🌿
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422`,
+  checkin: v => `您好，${v.nm}：
+
+您的预约时间（今天 ${v.tm}）已到，请问您现在在哪里，或大概几点能到店呢？
+
+我们希望为您准备好一切 🌿
+
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422`,
+  noshow: v => `亲爱的 ${v.nm}：
+
+我们在您预约的时间（${v.dt} ${v.tm}）等候，但很遗憾未能联系到您，您也未能到店。
+
+因此，此预约将被视为自动取消（爽约）。我们非常欢迎您下次光临 —— 如需重新预约，请随时与我们联系。
+
+此致
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422`,
+  incomplete: v => `亲爱的 ${v.nm}：
+
+感谢您提交 ${v.dt} ${v.tm} 的预约请求。
+
+很遗憾，我们无法通过您提供的联系方式联系到您，也未收到任何回复。由于我们需要优先安排已确认预约的客人，非常抱歉地通知您，此预约将被视为未完成，我们无法为您保留该时段。
+
+如果您仍希望预约，欢迎随时再次与我们联系，我们将很乐意为您安排新的时间。
+
+此致
+JM Massage Studio
+电话 / WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+},
+ja: {
+  confirm: v => `${v.nm} 様
+
+JM Massage Studioをご予約いただきありがとうございます。
+
+以下の内容でご予約を確認いたします。
+
+日付：            ${v.dt}
+時間：            ${v.tm}
+メニュー：        ${v.svcCsv}
+施術時間：        ${v.dr}
+強さ：            ${v.pr}
+セラピスト：      ${v.th}
+人数：            ${v.pp}
+
+追加サービス：
+${v.addonsLine}
+${v.nt?`\nご要望・備考：\n${v.nt}`:''}
+
+ご予約確定のため、本メールにご返信ください。
+
+ご来店を心よりお待ちしております 😊
+
+敬具
+JM Massage Studio
+営業時間：毎日 10:00 – 22:00
+電話／WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  modify: v => `${v.nm} 様
+
+JM Massage Studioをご予約いただきありがとうございます！
+
+ぜひご案内したいのですが、あいにくご希望の時間（${v.dt} ${v.tm}）は現在ご予約いただけません。
+
+以下の代替日時はいかがでしょうか。
+
+📅 日付：${v.dt}
+⏰ 時間：［新しい時間をご記入ください］
+
+ご都合がよろしければお知らせください。すぐにご予約を確定いたします。
+
+敬具
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  full: v => `${v.nm} 様
+
+JM Massage Studioをお選びいただき、誠にありがとうございます！
+
+大変申し訳ございませんが、${v.dt} ${v.tm}は満席となっております。
+
+ぜひご来店いただきたいです！よろしければ明日は空きがございます。ご希望のお時間をお知らせいただければ、可能な限り調整いたします 🌿
+
+敬具
+JM Massage Studio
+営業時間：毎日 10:00 – 22:00
+電話／WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  remind1: v => `${v.nm} 様
+
+JM Massage Studioより、明日のご予約についてリマインドいたします。
+
+📅 日付：    ${v.dt}
+⏰ 時間：    ${v.tm}
+メニュー：   ${v.svcCsv}
+施術時間：   ${v.dr}
+
+お越しをお待ちしております！日程変更やキャンセルをご希望の場合は、できるだけ早くお知らせください。
+
+敬具
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+  remind0: v => `${v.nm} 様
+
+本日、JM Massage Studioでのご予約がございますことをお知らせいたします。
+
+⏰ 時間：    ${v.tm}
+メニュー：   ${v.svcCsv}
+施術時間：   ${v.dr}
+
+数分前にご来店いただけますようお願いいたします。遅れる場合やご変更がある場合はお知らせください。
+
+お待ちしております！🌿
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422`,
+  checkin: v => `${v.nm} 様
+
+本日のご予約時間（${v.tm}）になりました。現在のご状況や到着予定時刻を教えていただけますでしょうか。
+
+万全の準備でお待ちしております 🌿
+
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422`,
+  noshow: v => `${v.nm} 様
+
+ご予約のお時間（${v.dt} ${v.tm}）にお待ちしておりましたが、ご連絡が取れず、ご来店もございませんでした。
+
+つきましては、本予約は自動的にキャンセル（無断キャンセル）扱いとさせていただきます。またの機会にぜひお越しください — 再度ご予約をご希望の際はお気軽にご連絡ください。
+
+敬具
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422`,
+  incomplete: v => `${v.nm} 様
+
+${v.dt} ${v.tm}のご予約リクエストをいただき、ありがとうございます。
+
+大変申し訳ございませんが、ご提供いただいた連絡先にご連絡したものの、お返事をいただくことができませんでした。既にご予約が確定しているお客様を優先する必要があるため、誠に恐縮ですが本予約は未完了とさせていただき、この時間帯を確保することができません。
+
+改めてご予約をご希望の場合は、お気軽にご連絡ください。喜んで新しい日時のご案内をさせていただきます。
+
+敬具
+JM Massage Studio
+電話／WhatsApp：+66 63 394 6422
+Line ID：@jmmassage`,
+},
+es: {
+  confirm: v => `Estimado/a ${v.nm},
+
+Gracias por reservar con JM Massage Studio.
+
+Este correo es para confirmar los detalles de su cita de masaje:
+
+Fecha:                ${v.dt}
+Hora:                  ${v.tm}
+Servicio:              ${v.svcCsv}
+Duración:              ${v.dr}
+Presión:               ${v.pr}
+Terapeuta:             ${v.th}
+Número de personas:    ${v.pp}
+
+Servicios adicionales:
+${v.addonsLine}
+${v.nt?`\nSolicitudes especiales / Notas:\n${v.nt}`:''}
+
+Le agradecemos responder a este correo para confirmar su cita.
+
+¡Esperamos darle la bienvenida! 😊
+
+Atentamente,
+JM Massage Studio
+Abierto todos los días: 10:00 – 22:00
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  modify: v => `Estimado/a ${v.nm},
+
+¡Gracias por reservar con JM Massage Studio!
+
+Nos encantaría atenderle. Lamentablemente, el horario solicitado (${v.tm}) el ${v.dt} no está disponible en este momento.
+
+¿Podemos sugerirle la siguiente alternativa?
+
+📅 Fecha:  ${v.dt}
+⏰ Hora:   [POR FAVOR INDIQUE LA NUEVA HORA]
+
+Por favor, díganos si le conviene y confirmaremos su reserva de inmediato.
+
+Atentamente,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  full: v => `Estimado/a ${v.nm},
+
+¡Muchas gracias por elegir JM Massage Studio!
+
+Lo sentimos — estamos completos el ${v.dt} a las ${v.tm}.
+
+¡Nos encantaría recibirle! Si le interesa, tenemos disponibilidad mañana. Indíquenos su horario preferido y haremos lo posible por organizarlo 🌿
+
+Atentamente,
+JM Massage Studio
+Abierto todos los días: 10:00 – 22:00
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind1: v => `Estimado/a ${v.nm},
+
+Este es un recordatorio amistoso de JM Massage Studio sobre su próxima cita mañana:
+
+📅 Fecha:     ${v.dt}
+⏰ Hora:      ${v.tm}
+Servicio:     ${v.svcCsv}
+Duración:     ${v.dr}
+
+¡Esperamos verle pronto! Si necesita reprogramar o cancelar, por favor avísenos lo antes posible.
+
+Atentamente,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+  remind0: v => `Estimado/a ${v.nm},
+
+Solo un breve recordatorio de que hoy tiene su cita de masaje con JM Massage Studio:
+
+⏰ Hora:      ${v.tm}
+Servicio:     ${v.svcCsv}
+Duración:     ${v.dr}
+
+Por favor llegue unos minutos antes. Si se retrasa o necesita hacer algún cambio, avísenos por favor.
+
+¡Nos vemos pronto! 🌿
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  checkin: v => `Hola ${v.nm},
+
+Su hora de cita (${v.tm} de hoy) ya llegó — ¿podría indicarnos dónde se encuentra o su hora estimada de llegada?
+
+Queremos asegurarnos de que todo esté listo para usted 🌿
+
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  noshow: v => `Estimado/a ${v.nm},
+
+Le esperamos a la hora programada (${v.tm} el ${v.dt}), pero lamentablemente no pudimos contactarle y no se presentó.
+
+Por lo tanto, esta reserva se considera cancelada automáticamente (no presentado). Nos encantaría recibirle en otra ocasión — no dude en contactarnos cuando desee reservar de nuevo.
+
+Atentamente,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422`,
+  incomplete: v => `Estimado/a ${v.nm},
+
+Gracias por su solicitud de reserva para el ${v.dt} a las ${v.tm}.
+
+Lamentablemente, no hemos podido contactarle y no hemos recibido respuesta a través de los datos de contacto proporcionados. Dado que debemos priorizar a los huéspedes con reservas ya confirmadas, lamentamos informarle que esta reserva se considera incompleta y no podemos reservarle este horario.
+
+Si aún desea reservar, no dude en contactarnos nuevamente y con gusto le ayudaremos a coordinar un nuevo horario.
+
+Atentamente,
+JM Massage Studio
+Tel / WhatsApp: +66 63 394 6422
+Line ID: @jmmassage`,
+},
+fr: {
+  confirm: v => `Cher/Chère ${v.nm},
+
+Merci d'avoir réservé chez JM Massage Studio.
+
+Cet e-mail confirme les détails de votre rendez-vous de massage :
+
+Date :                  ${v.dt}
+Heure :                 ${v.tm}
+Service :               ${v.svcCsv}
+Durée :                 ${v.dr}
+Pression :              ${v.pr}
+Thérapeute :            ${v.th}
+Nombre de personnes :   ${v.pp}
+
+Services supplémentaires :
+${v.addonsLine}
+${v.nt?`\nDemandes spéciales / Notes :\n${v.nt}`:''}
+
+Merci de répondre à cet e-mail pour confirmer votre rendez-vous.
+
+Nous avons hâte de vous accueillir 😊
+
+Cordialement,
+JM Massage Studio
+Ouvert tous les jours : 10h00 – 22h00
+Tél / WhatsApp : +66 63 394 6422
+Line ID : @jmmassage`,
+  modify: v => `Cher/Chère ${v.nm},
+
+Merci d'avoir réservé chez JM Massage Studio !
+
+Nous serions ravis de vous accueillir. Malheureusement, l'horaire demandé (${v.tm}) le ${v.dt} n'est pas disponible actuellement.
+
+Pourrions-nous vous proposer l'alternative suivante ?
+
+📅 Date :  ${v.dt}
+⏰ Heure : [VEUILLEZ INDIQUER LA NOUVELLE HEURE]
+
+Merci de nous indiquer si cela vous convient, et nous confirmerons votre réservation immédiatement.
+
+Cordialement,
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422
+Line ID : @jmmassage`,
+  full: v => `Cher/Chère ${v.nm},
+
+Merci beaucoup d'avoir choisi JM Massage Studio !
+
+Nous sommes désolés — nous sommes complets le ${v.dt} à ${v.tm}.
+
+Nous serions ravis de vous accueillir ! Si cela vous intéresse, nous avons de la disponibilité demain. Merci de nous indiquer votre horaire préféré, nous ferons de notre mieux pour l'organiser 🌿
+
+Cordialement,
+JM Massage Studio
+Ouvert tous les jours : 10h00 – 22h00
+Tél / WhatsApp : +66 63 394 6422
+Line ID : @jmmassage`,
+  remind1: v => `Cher/Chère ${v.nm},
+
+Ceci est un rappel amical de JM Massage Studio concernant votre rendez-vous de demain :
+
+📅 Date :     ${v.dt}
+⏰ Heure :    ${v.tm}
+Service :     ${v.svcCsv}
+Durée :       ${v.dr}
+
+Nous avons hâte de vous voir ! Si vous devez reporter ou annuler, merci de nous le faire savoir dès que possible.
+
+Cordialement,
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422
+Line ID : @jmmassage`,
+  remind0: v => `Cher/Chère ${v.nm},
+
+Un petit rappel : votre rendez-vous de massage chez JM Massage Studio est aujourd'hui :
+
+⏰ Heure :    ${v.tm}
+Service :     ${v.svcCsv}
+Durée :       ${v.dr}
+
+Merci d'arriver quelques minutes en avance. En cas de retard ou de changement, merci de nous en informer.
+
+À bientôt ! 🌿
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422`,
+  checkin: v => `Bonjour ${v.nm},
+
+L'heure de votre rendez-vous (${v.tm} aujourd'hui) est arrivée — pourriez-vous nous indiquer où vous êtes ou votre heure d'arrivée estimée ?
+
+Nous souhaitons nous assurer que tout soit prêt pour vous 🌿
+
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422`,
+  noshow: v => `Cher/Chère ${v.nm},
+
+Nous vous avons attendu à l'heure prévue de votre rendez-vous (${v.tm} le ${v.dt}), mais malheureusement nous n'avons pas pu vous joindre et vous n'êtes pas venu(e).
+
+Cette réservation est donc considérée comme automatiquement annulée (absence). Nous serions ravis de vous accueillir une prochaine fois — n'hésitez pas à nous contacter dès que vous souhaitez réserver à nouveau.
+
+Cordialement,
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422`,
+  incomplete: v => `Cher/Chère ${v.nm},
+
+Merci pour votre demande de réservation pour le ${v.dt} à ${v.tm}.
+
+Malheureusement, nous n'avons pas pu vous joindre et n'avons reçu aucune réponse via les coordonnées fournies. Devant donner la priorité aux clients dont la réservation est déjà confirmée, nous sommes désolés de vous informer que cette réservation est considérée comme incomplète et que nous ne pouvons pas conserver ce créneau pour vous.
+
+Si vous souhaitez toujours réserver, n'hésitez pas à nous recontacter — nous serons ravis de vous aider à organiser un nouveau créneau.
+
+Cordialement,
+JM Massage Studio
+Tél / WhatsApp : +66 63 394 6422
+Line ID : @jmmassage`,
+},
+};</script>
+<script>
+{
+/* ===== SETTINGS ===== */
+// ลิงก์ Web app ของโปรเจกต์ "JM Staff API" (ได้ตอนกด Deploy) — วางแทนข้อความในเครื่องหมายคำพูด
+const API_URL = 'https://script.google.com/macros/s/AKfycbzk8CLy26eXR_bWyKq4ubKcOjNhsQ8XEsm2Gd4MfwbGROgksLaFjmXYWNoqCkShZqny/exec';
+const REFRESH_SEC = 60;   // ดึงรายการใหม่อัตโนมัติทุกกี่วินาที
+const STAFF = [['นัท','Nat'],['มิก','Mik'],['โจ้','Jo'],['จ๋า','Jaa']];
+const STATUS = {
+  new:   {th:'🆕 ใหม่ ยังไม่ได้ยืนยัน', short:'🆕 ใหม่'},
+  ok:    {th:'✅ ยืนยันแล้ว',          short:'✅ ยืนยันแล้ว'},
+  wait:  {th:'🔄 รอลูกค้าตอบ',         short:'🔄 รอลูกค้าตอบ'},
+  cancel:{th:'❌ ยกเลิก',               short:'❌ ยกเลิก'}
+};
+const KEY2CODE = {new:'New', ok:'Confirmed', wait:'Waiting', cancel:'Cancelled'};
+const CODE2KEY = {New:'new', Confirmed:'ok', Waiting:'wait', Cancelled:'cancel'};
+// ปุ่มส่งเมล: แบบไหน → เปลี่ยนสถานะเป็นอะไร (ข้อความหลักเป็นภาษาอังกฤษเสมอ)
+const MAILS = [
+  {type:'confirm',   label:'✅ ส่งเมลยืนยันการจอง', status:'ok',     log:'ส่งเมลยืนยัน'},
+  {type:'modify',    label:'🔄 เสนอเวลาใหม่',       status:'wait',   log:'ส่งเมลเสนอเวลาใหม่', fill:'[PLEASE INSERT NEW TIME]'},
+  {type:'full',      label:'⛔ คิวเต็ม',             status:'cancel', log:'ส่งเมลแจ้งคิวเต็ม'},
+  {type:'remind1',   label:'⏰ เตือนนัดพรุ่งนี้',     status:null,     log:'ส่งเมลเตือนนัดพรุ่งนี้'},
+  {type:'checkin',   label:'📍 ถึงเวลาแล้ว ยังไม่มา', status:null,     log:'ส่งเมลถามว่าใกล้ถึงหรือยัง'},
+  {type:'noshow',    label:'🚫 ไม่มาตามนัด',         status:'cancel', log:'ส่งเมลแจ้งไม่มาตามนัด'},
+  {type:'incomplete',label:'📵 ติดต่อลูกค้าไม่ได้',    status:'cancel', log:'ส่งเมลแจ้งติดต่อไม่ได้'}
+];
+// สรุปสั้นภาษาลูกค้า ต่อท้ายเมลภาษาอังกฤษ — ไม่มีวันเวลา จึงแก้แค่ส่วนภาษาอังกฤษก็พอ
+const FLAG = {th:'🇹🇭',ko:'🇰🇷',zh:'🇨🇳',ja:'🇯🇵',es:'🇪🇸',fr:'🇫🇷'};
+const SUMMARY = {
+th:{confirm:'การจองของท่านได้รับการยืนยันแล้ว รายละเอียดอยู่ด้านบน กรุณาตอบกลับอีเมลนี้เพื่อยืนยันค่ะ',modify:'เวลาที่ท่านจองไม่ว่าง เราได้เสนอเวลาใหม่ไว้ด้านบน กรุณาตอบกลับค่ะ',full:'ขออภัย คิวเต็มในเวลาที่ท่านต้องการ รายละเอียดอยู่ด้านบนค่ะ',remind1:'แจ้งเตือนนัดหมายของท่านพรุ่งนี้ รายละเอียดอยู่ด้านบนค่ะ',checkin:'ถึงเวลานัดของท่านแล้ว กรุณาแจ้งเวลาที่จะมาถึงด้วยค่ะ',noshow:'การจองนี้ถูกยกเลิกเนื่องจากท่านไม่ได้มาตามนัด ยินดีให้จองใหม่ได้ทุกเมื่อค่ะ',incomplete:'เราติดต่อท่านไม่ได้ จึงไม่สามารถเก็บคิวนี้ไว้ได้ หากยังต้องการจอง กรุณาติดต่อเราอีกครั้งค่ะ'},
+ko:{confirm:'예약이 확정되었습니다. 자세한 내용은 위 영문 안내를 확인하시고, 이 이메일에 회신해 주세요.',modify:'요청하신 시간은 예약이 어렵습니다. 위에 다른 시간을 제안드렸으니 회신 부탁드립니다.',full:'죄송합니다. 요청하신 시간은 예약이 모두 찼습니다. 자세한 내용은 위를 확인해 주세요.',remind1:'내일 예약을 안내드립니다. 자세한 내용은 위를 확인해 주세요.',checkin:'예약 시간이 되었습니다. 도착 예정 시간을 알려 주세요.',noshow:'예약 시간에 방문하지 않으셔서 예약이 취소되었습니다. 언제든 다시 예약해 주세요.',incomplete:'연락이 닿지 않아 예약을 유지할 수 없었습니다. 예약을 원하시면 다시 연락해 주세요.'},
+zh:{confirm:'您的预约已确认。详情请见上方英文内容，并请回复此邮件确认。',modify:'您预约的时间暂无空位，我们已在上方建议了其他时间，请回复。',full:'抱歉，您预约的时间已满。详情请见上方。',remind1:'温馨提醒：您明天有预约，详情请见上方。',checkin:'您的预约时间已到，请告知您预计到达的时间。',noshow:'由于您未按时到店，本次预约已取消。欢迎随时重新预约。',incomplete:'我们无法联系到您，因此无法保留该时段。如仍需预约，请再次联系我们。'},
+ja:{confirm:'ご予約が確定しました。詳細は上記の英文をご確認のうえ、このメールにご返信ください。',modify:'ご希望の時間はご予約いただけません。上記に別の時間をご提案しましたので、ご返信ください。',full:'申し訳ございません。ご希望の時間は満席です。詳細は上記をご確認ください。',remind1:'明日のご予約のお知らせです。詳細は上記をご確認ください。',checkin:'ご予約の時間になりました。到着予定時刻をお知らせください。',noshow:'ご来店がなかったため、ご予約はキャンセルとなりました。またのご予約をお待ちしております。',incomplete:'ご連絡が取れなかったため、お時間を確保できませんでした。ご予約をご希望の場合は、再度ご連絡ください。'},
+es:{confirm:'Su reserva está confirmada. Vea los detalles arriba (en inglés) y responda a este correo para confirmar.',modify:'La hora solicitada no está disponible. Le proponemos otra hora arriba; por favor, responda.',full:'Lo sentimos, estamos completos a la hora solicitada. Vea los detalles arriba.',remind1:'Le recordamos su cita de mañana. Vea los detalles arriba.',checkin:'Ya es la hora de su cita. Por favor, indíquenos a qué hora llegará.',noshow:'Su reserva se ha cancelado porque no se presentó. Puede volver a reservar cuando quiera.',incomplete:'No pudimos contactarle, por lo que no podemos mantener esta hora. Si aún desea reservar, contáctenos de nuevo.'},
+fr:{confirm:'Votre réservation est confirmée. Consultez les détails ci-dessus (en anglais) et répondez à cet e-mail pour confirmer.',modify:"L'heure demandée n'est pas disponible. Nous vous proposons une autre heure ci-dessus ; merci de nous répondre.",full:"Désolés, nous sommes complets à l'heure demandée. Voir les détails ci-dessus.",remind1:'Petit rappel : votre rendez-vous est demain. Voir les détails ci-dessus.',checkin:"L'heure de votre rendez-vous est arrivée. Merci de nous indiquer votre heure d'arrivée.",noshow:"Votre réservation a été annulée car vous ne vous êtes pas présenté(e). N'hésitez pas à réserver de nouveau.",incomplete:"Nous n'avons pas pu vous joindre et ne pouvons donc pas garder ce créneau. Si vous souhaitez toujours réserver, contactez-nous à nouveau."}
+};
+
+/* ===== HELPERS ===== */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function bkk(){
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return {date:`${p.year}-${p.month}-${p.day}`, hm:`${String(+p.hour%24).padStart(2,'0')}:${p.minute}`};
+}
+function addDays(d,n){ const [y,m,dd]=d.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,dd+n)); return t.toISOString().slice(0,10); }
+const mins = s => parseInt(s,10) || 0;
+function endTime(tm,dur){ const [h,m]=tm.split(':').map(Number); const e=h*60+m+mins(dur); return String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0'); }
+function shortDate(d){ const m=d.match(/(\d{4})-(\d{2})-(\d{2})/); return m? `${TH_DAYS[new Date(Date.UTC(+m[1],m[2]-1,+m[3])).getUTCDay()]} ${+m[3]} ${TH_MONTHS[m[2]-1]}` : d; }
+function waNum(p){ let d=String(p).replace(/\D/g,''); if(d.startsWith('0')) d='66'+d.slice(1); return d; }
+const contactLine = b => [b.email,b.phone].filter(Boolean).join(' · ');
+
+/* ===== DATA (Google Sheet ผ่าน JM Staff API) ===== */
+let BOOKINGS = [], loaded = false, lastSync = '', loading = false;
+let key = store.get('jm_staff_key') || '';
+let me = store.get('jm_staff_me') || '';
+let tab = 'todo', query = '', openId = null, toastTimer = null;
+
+async function api(params){
+  const u = API_URL + '?' + new URLSearchParams(Object.assign({}, params, {key}));
+  const r = await fetch(u, {cache:'no-store'});
+  return r.json();
+}
+function norm(r){
+  const c = String(r.contact||'');
+  const em = (c.match(/[^\s@·,;/]+@[^\s@·,;/]+\.[^\s@·,;/]+/)||[''])[0];
+  const ph = c.replace(em,'').replace(/^[\s·,;/|-]+|[\s·,;/|-]+$/g,'').trim();
+  return Object.assign({}, r, {email:em, phone:ph, status:CODE2KEY[r.status]||'new',
+    name:String(r.name||''), time:String(r.time||''), people:String(r.people||''), services:String(r.services||''),
+    duration:String(r.duration||''), notes:String(r.notes||''), log:r.log||[]});
+}
+async function load(silent){
+  if(loading) return; loading = true;
+  if(!loaded) $('list').innerHTML = '<div class="empty">⏳ กำลังโหลดการจอง…</div>';
+  try{
+    const d = await api({action:'list'});
+    if(d.result==='unauthorized'){ logout('รหัสไม่ถูกต้อง หรือมีการเปลี่ยนรหัส กรุณาเข้าสู่ระบบใหม่'); return; }
+    if(d.result!=='ok') throw new Error(d.message||'error');
+    BOOKINGS = d.rows.map(norm); loaded = true; lastSync = bkk().hm;
+    if(openId===null) render();
+    if(!silent) toast('อัปเดตรายการล่าสุดแล้ว');
+  }catch(e){
+    if(!loaded) $('list').innerHTML = '<div class="empty">⚠️ เชื่อมต่อไม่ได้ กด 🔄 เพื่อลองใหม่</div>';
+    else toast('เชื่อมต่อไม่ได้ ลองกด 🔄 อีกครั้ง');
+  }finally{ loading = false; }
+}
+
+/* ===== LOGIN / WHO ===== */
+$('who-grid').innerHTML = STAFF.map(([th,en]) => `<button data-n="${th}">${th}<span>${en}</span></button>`).join('');
+$('btn-login').onclick = async () => {
+  const pw = $('pw').value.trim(); if(!pw) return;
+  $('btn-login').disabled = true; $('login-err').textContent = '⏳ กำลังตรวจรหัส…';
+  key = pw;
+  try{
+    const d = await api({action:'list'});
+    if(d.result==='unauthorized'){ $('login-err').textContent = 'รหัสไม่ถูกต้อง'; key=''; return; }
+    store.set('jm_staff_key', key); $('pw').value=''; $('login-err').textContent='';
+    BOOKINGS = (d.rows||[]).map(norm); loaded = true; lastSync = bkk().hm;
+    $('s-login').classList.add('hide'); me ? showApp() : showWho();
+  }catch(e){ $('login-err').textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'; key=''; }
+  finally{ $('btn-login').disabled = false; }
+};
+$('pw').onkeydown = e => { if(e.key==='Enter') $('btn-login').click(); };
+$('who-grid').onclick = e => { const b=e.target.closest('button'); if(!b) return; me=b.dataset.n; store.set('jm_staff_me',me); showApp(); };
+$('btn-logout').onclick = () => logout('');
+function logout(msg){
+  key=''; store.set('jm_staff_key',''); BOOKINGS=[]; loaded=false;
+  ['s-app','s-who'].forEach(id=>$(id).classList.add('hide')); $('s-login').classList.remove('hide');
+  $('login-err').textContent = msg||'';
+}
+function showWho(){ $('s-app').classList.add('hide'); $('s-login').classList.add('hide'); $('s-who').classList.remove('hide'); }
+function showApp(){ $('s-who').classList.add('hide'); $('s-app').classList.remove('hide'); $('btn-me').textContent='👤 '+me; loaded ? render() : load(true); }
+$('btn-me').onclick = showWho;
+$('btn-refresh').onclick = () => load(false);
+$('btn-search').onclick = () => { const q=$('q'); q.classList.toggle('hide'); if(!q.classList.contains('hide')) q.focus(); else { q.value=''; query=''; render(); } };
+$('q').oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
+setInterval(() => { if(key && !document.hidden && openId===null && !$('s-app').classList.contains('hide')) load(true); }, REFRESH_SEC*1000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && key && openId===null && !$('s-app').classList.contains('hide')) load(true); });
+
+/* ===== LIST ===== */
+function groups(){
+  const t=bkk().date, tm=addDays(t,1);
+  const live = BOOKINGS.filter(b=>b.date>=t);
+  return {
+    todo:{label:'🆕 ต้องตอบ', items: live.filter(b=>b.status==='new'), hot:true},
+    today:{label:'วันนี้', items: BOOKINGS.filter(b=>b.date===t), day:t},
+    tomorrow:{label:'พรุ่งนี้', items: BOOKINGS.filter(b=>b.date===tm), day:tm},
+    later:{label:'ล่วงหน้า', items: BOOKINGS.filter(b=>b.date>tm)}
+  };
+}
+const sortB = a => a.slice().sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
+function rowHtml(b, showDate){
+  const last=b.log[b.log.length-1];
+  const who = last && b.status!=='new' ? ' · '+esc(last.by) : '';
+  const svc = b.services.split('|')[0].trim().replace(/\s*\(.*$/,'');
+  return `<button class="row s-${b.status} ${b.status==='cancel'?'cancel':''}" data-id="${b.row}">
+    <div class="tm">${esc(b.time)}${showDate?`<small>${esc(shortDate(b.date))}</small>`:''}</div>
+    <div><div class="nm">${esc(b.name)}</div>
+    <div class="sv">${esc(b.people)} ท่าน · ${mins(b.duration)} นาที · ${esc(svc)}</div>
+    <div class="st c-${b.status}">${STATUS[b.status].short}${who}</div></div></button>`;
+}
+function render(){
+  const g=groups();
+  $('tabs').innerHTML = Object.entries(g).map(([k,v])=>{
+    const n=v.items.filter(b=>b.status!=='cancel').length;
+    return `<button data-t="${k}" class="${k===tab?'on':''}">${v.label}<b class="${v.hot&&n?'hot':''}">${n}</b></button>`;
+  }).join('');
+  let items, head='', showDate=false;
+  if(query){
+    items = sortB(BOOKINGS.filter(b=>[b.name,b.email,b.phone].join(' ').toLowerCase().includes(query)));
+    head = `<div class="dayhead"><h2>ผลค้นหา ${items.length} รายการ</h2></div>`; showDate=true;
+  } else {
+    const cur=g[tab]; items=sortB(cur.items); showDate=!cur.day;
+    if(cur.day) head=`<div class="dayhead"><h2>${esc(thaiDate(cur.day,bkk().date))}</h2><button id="btn-queue">📋 ก๊อปคิว${tab==='today'?'วันนี้':'พรุ่งนี้'}</button></div>`;
+    else if(tab==='todo') head=`<div class="dayhead"><h2>การจองที่ยังไม่มีใครตอบ</h2></div>`;
+  }
+  $('list').innerHTML = head + (items.length ? items.map(b=>rowHtml(b,showDate)).join('') :
+    `<div class="empty">${tab==='todo'&&!query?'🎉 ตอบครบทุกรายการแล้ว':'ไม่มีการจอง'}</div>`) +
+    `<div class="note">อัปเดตล่าสุด ${esc(lastSync)} น. · ดึงใหม่อัตโนมัติทุก 1 นาที</div>`;
+  const qb=$('btn-queue'); if(qb) qb.onclick=()=>copyText(queueText(g[tab].day), 'ก๊อปคิวแล้ว วางในไลน์ได้เลย');
+}
+$('tabs').onclick = e => { const b=e.target.closest('button'); if(!b) return; tab=b.dataset.t; $('q').value=''; query=''; render(); };
+$('list').onclick = e => { const r=e.target.closest('.row'); if(r) openDetail(+r.dataset.id); };
+
+function queueText(day){
+  const list=sortB(BOOKINGS.filter(b=>b.date===day && b.status!=='cancel'));
+  const L=['📋 คิว'+thaiDate(day,bkk().date),''];
+  list.forEach((b,i)=>{
+    L.push(`${i+1}) ${b.time}–${endTime(b.time,b.duration)} · ${b.name} · ${b.people} ท่าน`);
+    L.push(`   ${b.services.split('|').map(s=>s.trim()).join(', ')} ${mins(b.duration)} นาที · หมอ${thaiTherapist(b.therapist)} · มือ${thaiPressure(b.pressure)}`);
+    if(b.status!=='ok') L.push(`   (${STATUS[b.status].short})`);
+  });
+  if(!list.length) L.push('ยังไม่มีคิว');
+  L.push('',`รวม ${list.length} รายการ · ${list.reduce((s,b)=>s+(parseInt(b.people)||1),0)} ท่าน`);
+  return L.join('\n');
+}
+
+/* ===== DETAIL ===== */
+function addonsOf(b){ const a=[]; if(String(b.footsoak).toLowerCase().startsWith('yes')) a.push('🦶 Foot Soak'); if(b.balm==='Yes') a.push('🧴 Massage Balm'); if(b.bianstone==='Yes') a.push('♨️ Bianstone Heated Neck & Shoulder'); return a; }
+function openDetail(id){
+  openId=id; const b=BOOKINGS.find(x=>x.row===id); if(!b) return;
+  const adds=addonsOf(b);
+  const lang=TH_LANGS[b.bookingLang]||'อังกฤษ';
+  $('detail').innerHTML = `
+    <div class="sh-top"><h3>${esc(b.name)}</h3><button class="x" data-close>✕</button></div>
+    <div class="when">${esc(shortDate(b.date))} · ${esc(b.time)}–${esc(endTime(b.time,b.duration))} · ${esc(b.people)} ท่าน</div>
+    <dl class="kv">
+      <dt>โปรแกรม</dt><dd>${esc(b.services.split('|').map(s=>s.trim()).join(', '))} · ${mins(b.duration)} นาที</dd>
+      <dt>หมอ / มือ</dt><dd>${esc(thaiTherapist(b.therapist))} · ${esc(thaiPressure(b.pressure))}</dd>
+      ${adds.length?`<dt>เสริม</dt><dd>${esc(adds.join(', '))}</dd>`:''}
+      <dt>ติดต่อ</dt><dd>${esc(b.email||'')}${b.phone?`<br><a href="tel:${esc(b.phone.replace(/[^\d+]/g,''))}">${esc(b.phone)}</a>`:''}<br><span style="color:var(--dim)">จองเป็นภาษา${esc(lang)}</span></dd>
+    </dl>
+    ${b.notes?`<div class="memo">⚠️ “${esc(b.notes)}”${b.notesTh?`<br>แปล: ${esc(b.notesTh)}`:''}</div>`:''}
+    <div class="stnow c-${b.status}">${STATUS[b.status].th}</div>
+    <div class="log">${b.log.length? b.log.map(l=>`${esc(l.by)} ${esc(l.text)} · ${esc(l.at)}`).join('<br>') : ''}</div>
+    <div class="main2">
+      <button class="pri" data-thai>📋 ก๊อปสรุปไทย<small>ไปไลน์กลุ่ม</small></button>
+      ${b.email?`<button class="pri" data-mail="confirm">✅ ส่งเมลยืนยัน<small>ถึงลูกค้า</small></button>`
+        : b.phone?`<a class="pri" style="text-decoration:none;display:flex;flex-direction:column;justify-content:center;text-align:center" href="https://wa.me/${waNum(b.phone)}" target="_blank" rel="noopener">💬 WhatsApp<small>ไม่มีอีเมล</small></a>`:''}
+    </div>
+    <div id="mailbox"></div>
+    <details class="more"><summary>ข้อความอื่น / เปลี่ยนสถานะ</summary>
+      ${b.email?`<div class="grid2">${MAILS.slice(1).map(m=>`<button data-mail="${m.type}">${m.label}</button>`).join('')}</div>`:''}
+      <div class="lbl">เปลี่ยนสถานะเอง</div>
+      <div class="stgrid">${Object.entries(STATUS).map(([k,v])=>`<button data-st="${k}" class="c-${k} ${b.status===k?'on':''}">${v.short}</button>`).join('')}</div>
+    </details>`;
+  $('ov-detail').classList.remove('hide');
+}
+$('ov-detail').onclick = e => {
+  if(e.target.id==='ov-detail' || e.target.closest('[data-close]')) return closeDetail();
+  const b=BOOKINGS.find(x=>x.row===openId); if(!b) return;
+  const st=e.target.closest('[data-st]'); if(st) return setStatus(b, st.dataset.st, 'เปลี่ยนสถานะเป็น '+STATUS[st.dataset.st].short);
+  if(e.target.closest('[data-thai]')) return copyText(thaiSummary(b), 'ก๊อปสรุปแล้ว วางในไลน์ได้เลย');
+  const ml=e.target.closest('[data-mail]'); if(ml) return showMail(b, MAILS.find(m=>m.type===ml.dataset.mail));
+  if(e.target.closest('[data-copymail]')) return copyText($('mailtext').textContent, 'ก๊อปข้อความแล้ว');
+  const go=e.target.closest('[data-send]'); if(go){ const m=MAILS.find(x=>x.type===go.dataset.send); afterMail(b,m); }
+};
+function closeDetail(){ $('ov-detail').classList.add('hide'); openId=null; render(); }
+
+function thaiSummary(b){
+  const d=Object.assign({},b,{contact:contactLine(b)||'-'});
+  let s=buildThaiSummary(d,bkk().date);
+  const last=b.log[b.log.length-1];
+  const stLine='• '+STATUS[b.status].th+(last && b.status!=='new'?` (${last.by} ${last.text} ${last.at})`:'');
+  s=s.replace(/📌 สถานะการจอง:\n.*/, '📌 สถานะการจอง:\n'+stLine);
+    return s;
+}
+function mailVars(b,lang){
+  lang=lang||'en'; const adds=addonsOf(b);
+  return {nm:b.name,dt:b.date,tm:b.time,svcCsv:b.services.split('|').map(s=>s.trim()).join(', '),dr:b.duration,pr:b.pressure,th:b.therapist,pp:b.people,addonsLine:adds.length?adds.join(', '):(ADDONS_NONE[lang]||ADDONS_NONE.en),nt:b.notes};
+}
+function buildMail(b,m){
+  let body=TPL_MSGS.en[m.type](mailVars(b,'en'));
+  const sum=SUMMARY[b.bookingLang] && SUMMARY[b.bookingLang][m.type];
+  if(sum) body+=`\n\n— — —\n${FLAG[b.bookingLang]} ${sum}`;
+  return body;
+}
+function showMail(b,m){
+  const body=buildMail(b,m);
+  const subject=`JM Massage Studio · Booking ${b.date} ${b.time}`;
+  const href=`mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const shown=esc(body).replace(esc(m.fill||'\u0000'),`<mark>${esc(m.fill||'')}</mark>`);
+  $('mailbox').innerHTML = `<div class="mtitle">${esc(m.label)}</div>
+    ${m.fill?`<div class="warn">⚠️ ต้องแก้ช่องที่ไฮไลต์ใน Gmail ก่อนกดส่ง</div>`:''}
+    <div class="preview" id="mailtext">${shown}</div>
+    ${SUMMARY[b.bookingLang]?`<div class="to">ท้ายเมลมีสรุปสั้นภาษา${esc(TH_LANGS[b.bookingLang])} (ไม่มีวันเวลา ไม่ต้องแก้)</div>`:''}
+    <div class="act"><a class="go" href="${esc(href)}" target="_blank" rel="noopener" data-send="${m.type}">📧 เปิด Gmail ส่ง</a><button class="cp" data-copymail>📋 ก๊อป</button></div>`;
+  $('mailbox').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function saveUpdate(b, statusKey, text, withUndo){
+  const prev = {status:b.status, log:b.log.slice()};
+  if(statusKey) b.status = statusKey;
+  b.log = b.log.concat({by:me, at:'กำลังบันทึก…', text});
+  if(openId===b.row) openDetail(b.row);
+  try{
+    const d = await api({action:'update', row:b.row, name:b.name, date:b.date, time:b.time,
+      status: statusKey ? KEY2CODE[statusKey] : '', by:me, text});
+    if(d.result==='unauthorized'){ logout('กรุณาเข้าสู่ระบบใหม่'); return; }
+    if(d.result!=='ok') throw new Error(d.result);
+    Object.assign(b, norm(d.booking));
+    if(openId===b.row) openDetail(b.row);
+    if(withUndo) toast(`บันทึกแล้ว: ${me} ${text}`, () => saveUpdate(b, prev.status, 'เลิกทำ: '+text, false));
+    else toast(`บันทึกแล้ว: ${me} ${text}`);
+  }catch(e){
+    b.status = prev.status; b.log = prev.log;
+    if(openId===b.row) openDetail(b.row);
+    toast('⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+  }
+}
+function afterMail(b,m){ saveUpdate(b, m.status, m.log, true); }
+function setStatus(b,k,text){ if(b.status!==k) saveUpdate(b, k, text, true); }
+
+/* ===== COPY + TOAST ===== */
+function copyText(text,msg){
+  const fallback=()=>{ const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ok=document.execCommand('copy')}catch(e){} ta.remove(); toast(ok?msg:'ก๊อปไม่ได้ ลองกดค้างที่ข้อความแล้วเลือกคัดลอก'); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>toast(msg)).catch(fallback); else fallback();
+}
+function toast(msg,undo){
+  const el=$('toast'); clearTimeout(toastTimer);
+  el.innerHTML=esc(msg)+(undo?'<button>เลิกทำ</button>':''); el.classList.remove('hide');
+  if(undo) el.querySelector('button').onclick=()=>{ undo(); el.classList.add('hide'); render(); };
+  toastTimer=setTimeout(()=>el.classList.add('hide'), undo?6000:2500);
+}
+/* ===== START ===== */
+if(!/^https:\/\//.test(API_URL)) $('login-err').textContent = '⚠️ ยังไม่ได้ใส่ลิงก์ API_URL ในไฟล์ staff.html';
+else if(key){ $('s-login').classList.add('hide'); me ? showApp() : showWho(); }
+}
+</script>
+</body></html>
