@@ -134,9 +134,16 @@ main{padding:12px 16px 40px;max-width:720px;margin:0 auto}
 .more .grid2{margin-top:8px}
 .mtitle{margin-top:16px;font-weight:700}
 .warn{margin-top:8px;color:var(--gold2);font-size:15px}
+.an{font-size:14px;color:var(--gold2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anote{background:rgba(141,184,232,.12)}
+.editbtn{width:100%;margin-top:10px;border:1px solid var(--line);background:var(--card2);border-radius:14px;padding:13px;font-size:16px;min-height:50px}
+.plist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.plist button{text-align:left;border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:10px 12px;font-size:15px}
+.plist button.on{border-color:var(--gold)}
 mark{background:var(--gold2);color:#1b1608;border-radius:4px;padding:0 3px}
 </style>
 <div class="ov hide" id="ov-detail"><div class="sheet" id="detail"></div></div>
+<div class="ov hide" id="ov-edit" style="z-index:30"><div class="sheet" id="editform"></div></div>
 <div class="toast hide" id="toast"></div>
 <script>
 const TH_DAYS=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
@@ -1020,6 +1027,7 @@ const STATUS = {
   wait:  {th:'🔄 รอลูกค้าตอบ',         short:'🔄 รอลูกค้าตอบ'},
   cancel:{th:'❌ ยกเลิก',               short:'❌ ยกเลิก'}
 };
+const PROGRAMS = ["JM Signature (Thai & Aroma Oil Combination) (Light–Medium pressure)", "JM Signature Massage (Strong pressure)", "Thai Massage – Full Body (Light–Medium)", "Thai Massage – Full Body (Strong / Deep Tissue)", "Thai Massage with Herbal Compress (Light–Medium)", "Neck, Shoulder & Back Massage (Light–Medium)", "Neck, Shoulder & Back Massage (Strong / Deep Tissue)", "Foot Massage (Light–Medium)", "Foot Massage (Strong / Deep Tissue)", "Foot Massage with Warm Oil", "JM Sports Thai Massage (No Oil)", "JM Lanna Tok Sen Thai Massage", "Relaxing Head Massage", "Thai Oil Fusion Massage (Light–Medium pressure)", "JM Aromatherapy Oil Massage", "Premium Botanical Oil Massage (Light–Medium pressure)", "Warm Candle Oil Massage (Light–Medium pressure)", "JM Unscented Oil Massage", "JM Warm Oil Massage with Herbal Compress", "JM Hot Stone Massage + Herbal Compress", "JM Deep Tissue (hot oil) Massage", "JM Warm Cream Massage", "Aloe Vera Gel Massage", "JM Body Scrub and Hot Aroma Oil Massage", "JM Hot Stone Massage (Full body, with oil)", "Hot Stone Foot Massage", "JM Traveler's Relief", "JM Sports Massage (hot oil)"];
 const KEY2CODE = {new:'New', ok:'Confirmed', wait:'Waiting', cancel:'Cancelled'};
 const CODE2KEY = {New:'new', Confirmed:'ok', Waiting:'wait', Cancelled:'cancel'};
 // ปุ่มส่งเมล: แบบไหน → เปลี่ยนสถานะเป็นอะไร (ข้อความหลักเป็นภาษาอังกฤษเสมอ)
@@ -1075,7 +1083,7 @@ function norm(r){
   const ph = c.replace(em,'').replace(/^[\s·,;/|-]+|[\s·,;/|-]+$/g,'').trim();
   return Object.assign({}, r, {email:em, phone:ph, status:CODE2KEY[r.status]||'new',
     name:String(r.name||''), time:String(r.time||''), people:String(r.people||''), services:String(r.services||''),
-    duration:String(r.duration||''), notes:String(r.notes||''), log:r.log||[]});
+    duration:String(r.duration||''), notes:String(r.notes||''), adminNote:String(r.adminNote||''), log:r.log||[]});
 }
 async function load(silent){
   if(loading) return; loading = true;
@@ -1145,7 +1153,8 @@ function rowHtml(b, showDate){
     <div class="tm">${esc(b.time)}${showDate?`<small>${esc(shortDate(b.date))}</small>`:''}</div>
     <div><div class="nm">${esc(b.name)}</div>
     <div class="sv">${esc(b.people)} ท่าน · ${mins(b.duration)} นาที · ${esc(svc)}</div>
-    <div class="st c-${b.status}">${STATUS[b.status].short}${who}</div></div></button>`;
+    <div class="st c-${b.status}">${STATUS[b.status].short}${who}</div>
+    ${b.adminNote?`<div class="an">📝 ${esc(b.adminNote)}</div>`:''}</div></button>`;
 }
 function render(){
   const g=groups();
@@ -1177,6 +1186,7 @@ function queueText(day){
     L.push(`${i+1}) ${b.time}–${endTime(b.time,b.duration)} · ${b.name} · ${b.people} ท่าน`);
     L.push(`   ${b.services.split('|').map(s=>s.trim()).join(', ')} ${mins(b.duration)} นาที · หมอ${thaiTherapist(b.therapist)} · มือ${thaiPressure(b.pressure)}`);
     if(b.status!=='ok') L.push(`   (${STATUS[b.status].short})`);
+    if(b.adminNote) L.push(`   📝 ${b.adminNote}`);
   });
   if(!list.length) L.push('ยังไม่มีคิว');
   L.push('',`รวม ${list.length} รายการ · ${list.reduce((s,b)=>s+(parseInt(b.people)||1),0)} ท่าน`);
@@ -1199,6 +1209,7 @@ function openDetail(id){
       <dt>ติดต่อ</dt><dd>${esc(b.email||'')}${b.phone?`<br><a href="tel:${esc(b.phone.replace(/[^\d+]/g,''))}">${esc(b.phone)}</a>`:''}<br><span style="color:var(--dim)">จองเป็นภาษา${esc(lang)}</span></dd>
     </dl>
     ${b.notes?`<div class="memo">⚠️ “${esc(b.notes)}”${b.notesTh?`<br>แปล: ${esc(b.notesTh)}`:''}</div>`:''}
+    ${b.adminNote?`<div class="memo anote">📝 โน้ตแอดมิน: ${esc(b.adminNote)}</div>`:''}
     <div class="stnow c-${b.status}">${STATUS[b.status].th}</div>
     <div class="log">${b.log.length? b.log.map(l=>`${esc(l.by)} ${esc(l.text)} · ${esc(l.at)}`).join('<br>') : ''}</div>
     <div class="main2">
@@ -1206,6 +1217,7 @@ function openDetail(id){
       ${b.email?`<button class="pri" data-mail="confirm">✅ ส่งเมลยืนยัน<small>ถึงลูกค้า</small></button>`
         : b.phone?`<a class="pri" style="text-decoration:none;display:flex;flex-direction:column;justify-content:center;text-align:center" href="https://wa.me/${waNum(b.phone)}" target="_blank" rel="noopener">💬 WhatsApp<small>ไม่มีอีเมล</small></a>`:''}
     </div>
+    <button class="editbtn" data-edit>✏️ แก้ไขการจอง / โน้ต</button>
     <div id="mailbox"></div>
     <details class="more"><summary>ข้อความอื่น / เปลี่ยนสถานะ</summary>
       ${b.email?`<div class="grid2">${MAILS.slice(1).map(m=>`<button data-mail="${m.type}">${m.label}</button>`).join('')}</div>`:''}
@@ -1219,6 +1231,7 @@ $('ov-detail').onclick = e => {
   const b=BOOKINGS.find(x=>x.row===openId); if(!b) return;
   const st=e.target.closest('[data-st]'); if(st) return setStatus(b, st.dataset.st, 'เปลี่ยนสถานะเป็น '+STATUS[st.dataset.st].short);
   if(e.target.closest('[data-thai]')) return copyText(thaiSummary(b), 'ก๊อปสรุปแล้ว วางในไลน์ได้เลย');
+  if(e.target.closest('[data-edit]')) return openEdit(b);
   const ml=e.target.closest('[data-mail]'); if(ml) return showMail(b, MAILS.find(m=>m.type===ml.dataset.mail));
   if(e.target.closest('[data-copymail]')) return copyText($('mailtext').textContent, 'ก๊อปข้อความแล้ว');
   const go=e.target.closest('[data-send]'); if(go){ const m=MAILS.find(x=>x.type===go.dataset.send); afterMail(b,m); }
@@ -1230,7 +1243,7 @@ function thaiSummary(b){
   let s=buildThaiSummary(d,bkk().date);
   const last=b.log[b.log.length-1];
   const stLine='• '+STATUS[b.status].th+(last && b.status!=='new'?` (${last.by} ${last.text} ${last.at})`:'');
-  s=s.replace(/📌 สถานะการจอง:\n.*/, '📌 สถานะการจอง:\n'+stLine);
+  s=s.replace(/📌 สถานะการจอง:\n.*/, '📌 สถานะการจอง:\n'+stLine+(b.adminNote?'\n📝 โน้ตแอดมิน: '+b.adminNote:''));
     return s;
 }
 function mailVars(b,lang){
@@ -1277,6 +1290,64 @@ async function saveUpdate(b, statusKey, text, withUndo){
 }
 function afterMail(b,m){ saveUpdate(b, m.status, m.log, true); }
 function setStatus(b,k,text){ if(b.status!==k) saveUpdate(b, k, text, true); }
+
+/* ===== EDIT BOOKING ===== */
+let ed = null;
+function openEdit(b){
+  ed = {b, date:b.date, time:b.time, dur:String(mins(b.duration)||60), people:b.people||'1',
+        progs:b.services.split('|').map(x=>x.trim()).filter(Boolean), note:b.adminNote};
+  drawEdit(); $('ov-edit').classList.remove('hide');
+}
+function chips(name, opts, cur, multi){
+  return `<div class="pick" data-pick="${name}">${opts.map(([v,l])=>`<button type="button" data-v="${esc(v)}" class="${(multi?cur.includes(v):cur===v)?'on':''}">${esc(l)}</button>`).join('')}</div>`;
+}
+function drawEdit(){
+  const peopleOpts=['1','2','3','4','5','6']; if(!peopleOpts.includes(ed.people)) peopleOpts.push(ed.people);
+  const progList=PROGRAMS.slice(); ed.progs.forEach(p=>{ if(!progList.includes(p)) progList.unshift(p); });
+  $('editform').innerHTML = `<form class="f" id="fedit">
+    <div class="sh-top"><h3>✏️ แก้ไข: ${esc(ed.b.name)}</h3><button type="button" class="x" data-eclose>✕</button></div>
+    <div class="lbl">📝 โน้ตแอดมิน (ทุกคนเห็น)</div>
+    <textarea id="e-note" rows="2" placeholder="เช่น ลูกค้าขอหมอคนเดิม / จะมาช้า 10 นาที">${esc(ed.note)}</textarea>
+    <div class="lbl">วันที่</div><input id="e-date" type="date" value="${esc(ed.date)}">
+    <div class="lbl">เวลา</div><input id="e-time" type="time" value="${esc(ed.time)}">
+    <div class="lbl">ระยะเวลา</div>${chips('dur',['60','90','120','150','180'].map(n=>[n,n+' นาที']),ed.dur)}
+    <div class="lbl">จำนวนคน</div>${chips('people',peopleOpts.map(n=>[n,n+' ท่าน']),ed.people)}
+    <details class="more"><summary>โปรแกรม: ${esc(ed.progs.join(', ')||'-')}</summary>
+      <div class="plist" data-pick="progs">${progList.map(p=>`<button type="button" data-v="${esc(p)}" class="${ed.progs.includes(p)?'on':''}">${ed.progs.includes(p)?'✅':'⬜'} ${esc(p)}</button>`).join('')}</div>
+    </details>
+    <div id="e-err" class="warn"></div>
+    <div class="act"><button type="submit" class="go" id="e-save">💾 บันทึก</button><button type="button" class="cp" data-eclose>ยกเลิก</button></div>
+  </form>`;
+}
+function keepEdit(){ ed.note=$('e-note').value; ed.date=$('e-date').value; ed.time=$('e-time').value; }
+$('ov-edit').onclick = e => {
+  if(e.target.id==='ov-edit' || e.target.closest('[data-eclose]')) return $('ov-edit').classList.add('hide');
+  const btn=e.target.closest('[data-pick] button'); if(!btn) return;
+  keepEdit();
+  const k=btn.parentElement.dataset.pick, v=btn.dataset.v;
+  if(k==='progs'){ ed.progs = ed.progs.includes(v) ? ed.progs.filter(x=>x!==v) : ed.progs.concat(v); drawEdit(); $('fedit').querySelector('details').open=true; return; }
+  if(k==='dur') ed.dur=v; if(k==='people') ed.people=v;
+  drawEdit();
+};
+$('ov-edit').addEventListener('submit', async e => {
+  e.preventDefault(); keepEdit();
+  if(!ed.date || !ed.time){ $('e-err').textContent='กรุณาใส่วันที่และเวลา'; return; }
+  if(!ed.progs.length){ $('e-err').textContent='กรุณาเลือกโปรแกรมอย่างน้อย 1 อย่าง'; return; }
+  const b=ed.b, btn=$('e-save'); btn.disabled=true; btn.textContent='⏳ กำลังบันทึก…';
+  try{
+    const d = await api({action:'edit', row:b.row, name:b.name, date:b.date, time:b.time, by:me,
+      n_date:ed.date, n_time:ed.time, n_duration:ed.dur+' minutes', n_people:ed.people,
+      n_services:ed.progs.join(' | '), n_note:ed.note.trim()});
+    if(d.result==='unauthorized'){ logout('กรุณาเข้าสู่ระบบใหม่'); return; }
+    if(d.result!=='ok') throw new Error(d.result);
+    Object.assign(b, norm(d.booking));
+    $('ov-edit').classList.add('hide'); openDetail(b.row);
+    const last=b.log[b.log.length-1];
+    toast(d.changed ? 'บันทึกแล้ว: '+(last?last.text:'') : 'ไม่มีอะไรเปลี่ยน');
+  }catch(err){
+    $('e-err').textContent='⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'; btn.disabled=false; btn.textContent='💾 บันทึก';
+  }
+});
 
 /* ===== COPY + TOAST ===== */
 function copyText(text,msg){
